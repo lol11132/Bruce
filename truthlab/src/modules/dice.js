@@ -882,10 +882,8 @@ async function start() {
     setControls({ busy: false, running: false });
     resetLiveReadout();
     setBadge($('diceBadge'), 'CAMERA OFFLINE', 'warn');
-    const info = explainCameraError(err);
-    const title = info?.title || 'Camera unavailable';
-    const message = info?.message || info?.text || (err?.message ?? String(err));
-    showError($('diceError'), title, message);
+    const message = explainCameraError(err);
+    showError($('diceError'), 'Camera unavailable', message);
     setStatus('Dice Scanner · camera unavailable', 'error');
   }
 }
