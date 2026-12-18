@@ -516,6 +516,7 @@ export function initFaceModule() {
     st.lastExpression = null;
     st.lastMetrics = null;
     st.lastSummary = null;
+    faceStage.classList.add('is-live');
     setControls({ busy: false, running: true });
     setChip($('faceCalibChip'), 'calibrating', 'amber');
     $('faceRecalibrate').hidden = true;
@@ -531,12 +532,11 @@ export function initFaceModule() {
     const wasRunning = st.running;
     st.running = false;
     st.busy = false;
-    if (st.mode === 'demo' && st.demoImg) {
-      st.demoImg.remove();
-    }
+    if (st.demoEl) st.demoEl.remove();
+    st.demoEl = null;
     st.demoImg = null;
     st.demoCanvas = null;
-    faceStage.classList.remove('is-demo', 'is-demo-live');
+    faceStage.classList.remove('is-demo', 'is-demo-live', 'is-live');
     faceStage.classList.add('is-mirrored');
     stopCamera(faceVideo, st.stream);
     st.stream = null;
@@ -701,7 +701,7 @@ export function initFaceModule() {
       faceStage.classList.add('is-demo', 'is-demo-live');
 
       st.demoImg = img;
-      st.demoSource = src; // pre-drawn copy; tick() re-draws into st.demoCanvas
+      st.demoEl = demoImg;
       st.demoCanvas = src;
       faceCanvas.width = cw;
       faceCanvas.height = ch;
