@@ -1,0 +1,23 @@
+{
+  "name": "0xdens-truthlab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "0X_DENS TruthLab - browser computer-vision lab: face scanner, dice scanner and video analyzer.",
+  "license": "MIT",
+  "engines": { "node": ">=20.19.0" },
+  "scripts": {
+    "dev": "node scripts/prepare-assets.mjs && vite --host 127.0.0.1 --port 5173",
+    "build": "node scripts/prepare-assets.mjs && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "start": "node server.js",
+    "test": "node --test tests/",
+    "export": "node scripts/export.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
