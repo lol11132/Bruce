@@ -57,10 +57,20 @@ test('normalizeTranscript collapses plain text and leaves it untimed', () => {
   assert.equal(result.words[0].start, null);
 });
 
-test('parseTimecodedText handles timecoded plain lines', () => {
+test('parseTimecodedText handles timecoded plain lines as word cues', () => {
   const parsed = parseTimecodedText('00:00.000 Intro line\n00:02.000 Second line');
-  assert.ok(Array.isArray(parsed) && parsed.length === 2);
-  assert.ok(parsed[0].words.length >= 1 && parsed[1].words.length >= 1);
+  assert.ok(Array.isArray(parsed) && parsed.length === 4);
+  assert.deepEqual(parsed.map((w) => w.text), ['Intro', 'line', 'Second', 'line']);
+  assert.equal(parsed[0].start, 0);
+  assert.ok(parsed[0].duration >= 0.9, 'first cue should span until the next timestamp');
+  assert.equal(parsed[2].start, 2);
+  for (let i = 1; i < parsed.length; i += 1) {
+    assert.ok(parsed[i].start >= parsed[i - 1].start, 'word starts must be monotonic');
+    assert.ok(parsed[i].duration > 0);
+  }
+  const normalized = normalizeTranscript('00:00.000 Intro line\n00:02.000 Second line');
+  assert.equal(normalized.timed, true);
+  assert.equal(normalized.text, 'Intro line Second line');
 });
 
 test('distributeWordTimings spreads untimed words evenly over the clip', () => {

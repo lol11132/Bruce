@@ -415,8 +415,8 @@ export function analyzeDiceFrame(rgba, width, height, options = {}) {
   }
 
   // --- 2. illumination normalisation ---
-  const radius = Math.max(6, Math.round(Math.min(w, h) / 8));
-  const background = boxBlur(lum, w, h, radius);
+  const blurRadius = Math.max(6, Math.round(Math.min(w, h) / 8));
+  const background = boxBlur(lum, w, h, blurRadius);
   const norm = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
     norm[i] = background[i] > 4 ? clamp((lum[i] / background[i]) * 128, 0, 255) : lum[i];

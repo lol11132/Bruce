@@ -23,73 +23,79 @@ function toSeconds(h, m, s) {
 export function parseTimecodedText(raw) {
   if (!raw || typeof raw !== 'string') return null;
   const lines = raw.replace(/\r\n?/g, '\n').split('\n');
-  const cues = [];
-  let current = null; // {start,end}
-  const flush = () => {
-    current = null;
+  const blocks = [];
+  let block = null;
+
+  const finalize = (nextStart) => {
+    if (!block) return;
+    let end = block.end;
+    if (!(end > block.start)) {
+      // Single-timestamp blocks run until the next cue begins (or an estimate).
+      if (Number.isFinite(nextStart) && nextStart > block.start) {
+        end = nextStart;
+      } else {
+        const wordCount = block.lines.join(' ').split(/\s+/).filter(Boolean).length;
+        end = block.start + Math.max(0.8, Math.min(8, wordCount * 0.35));
+      }
+    }
+    blocks.push({ start: block.start, end, lines: block.lines });
+    block = null;
   };
-  for (let rawLine of lines) {
+
+  for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line || line === 'WEBVTT' || /^NOTE\b/.test(line) || /^\d+$/.test(line) && line.length <= 4 && !cues.length && false) {
+    if (!line) {
+      finalize(NaN); // blank line terminates a cue block
       continue;
     }
+    if (/^WEBVTT\b/.test(line) || /^NOTE\b/.test(line)) continue;
+    if (/^\d+$/.test(line) && line.length <= 5) continue; // SRT cue index / WebVTT cue id
     const times = [...line.matchAll(TS_RE)];
     if (times.length) {
       const first = times[0];
       const start = toSeconds(first[1], first[2], first[3]);
-      let end = start;
+      finalize(start);
+      let end = NaN;
       if (times.length > 1) {
         const second = times[times.length - 1];
         end = toSeconds(second[1], second[2], second[3]);
       }
-      flush();
-      current = { start, end: Math.max(end, start + 0.05) };
-      // A cue line may carry trailing text after the timing block ("00:01.000  hello").
-      const tail = line.slice(first.index + first[0].length).replace(TS_RE, '').replace(/-->/g, ' ').trim();
-      if (tail) pushCueText(tail, current, cues);
+      block = { start, end, lines: [] };
+      // Single-timestamp lines ("00:01.500  hello") carry their text after the timestamp.
+      // Arrow lines put cue settings (align/position) there, so ignore that tail.
+      if (times.length === 1) {
+        const tail = line.slice(first.index + first[0].length).trim();
+        if (tail) block.lines.push(tail);
+      }
       continue;
     }
-    if (current) pushCueText(line, current, cues);
+    if (block) block.lines.push(line);
   }
-  if (!cues.length) return null;
-  // Normalize cue timings when end times were missing.
-  let lastStart = 0;
-  for (let i = 0; i < cues.length; i += 1) {
-    const c = cues[i];
-    if (!(c.end > c.start)) {
-      c.end = cues[i + 1] ? Math.min(cues[i + 1].start, c.start + 3) : c.start + 1.2;
-      if (!(c.end > c.start)) c.end = c.start + 0.8;
-    }
-    lastStart = c.start;
-  }
-  return cues.map((c) => ({
-    text: c.text,
-    start: Number(c.start.toFixed(2)),
-    duration: Number(Math.max(0.05, c.end - c.start).toFixed(2)),
-    conf: null,
-  }));
-}
+  finalize(NaN);
+  if (!blocks.length) return null;
 
-function pushCueText(text, cue, cues) {
-  const clean = text
-    .replace(/<[^>]+>/g, ' ') // <v Speaker>, <00:00:01.000> tags
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!clean) return;
-  // split a timestamp-less word-level block ("00:01.500  hello" handled above).
-  const words = clean.split(' ');
-  const perWord = (cue.end - cue.start) / Math.max(1, words.length);
-  for (const w of words) {
-    const rel = cue.cues ?? 0;
-    cues.push({
-      text: w,
-      start: cue.start + (cue._wordIndex ?? 0) * perWord,
-      end: cue.start + ((cue._wordIndex ?? 0) + 1) * perWord,
+  const cues = [];
+  for (const b of blocks) {
+    const clean = b.lines
+      .join(' ')
+      .replace(/<[^>]+>/g, ' ') // <v Speaker>, <00:00:01.000> tags
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) continue;
+    const words = clean.split(' ');
+    const perWord = Math.max(0.05, b.end - b.start) / words.length;
+    words.forEach((w, i) => {
+      cues.push({
+        text: w,
+        start: Number((b.start + i * perWord).toFixed(2)),
+        duration: Number(Math.max(0.05, perWord).toFixed(2)),
+        conf: null,
+      });
     });
-    cue._wordIndex = (cue._wordIndex ?? 0) + 1;
   }
+  return cues.length ? cues : null;
 }
 
 /**
@@ -177,7 +183,8 @@ export function buildCaptionSegments(words, { maxChars = 90, maxDur = 5 } = {}) 
       continue;
     }
     const textLen = cur.words.reduce((s, x) => s + x.text.length + 1, 0);
-    if (textLen + w.text.length > maxChars || w.start - cur.start > maxDur) {
+    const wEnd = w.start + (w.duration ?? 0.4);
+    if (textLen + w.text.length > maxChars || wEnd - cur.start > maxDur) {
       segments.push(cur);
       cur = { start: w.start, end: w.start + (w.duration ?? 0.4), words: [w] };
     } else {
