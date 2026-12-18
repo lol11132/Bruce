@@ -1,4 +1,3 @@
-00:00 [intro] Good evening. My name is Alex Morgan and I work at the city research office.
-00:02 [briefing] Last year the lab tested forty samples and found that the new filter reduced particles by eighty percent.
-00:04 [briefing] This method is completely safe for everyone and it is the best solution on the market.
-00:06 [outlook] We expect the full results in two weeks and we always publish our data in the annual report.
+Fictional demo transcript for 0X_DENS TruthLab. This text is synthetic sample data, not a real statement by any person.
+
+Good evening. My name is Alex Morgan and I work at the city research office. Last year our lab tested forty water samples and found that the new filter reduced microplastic particles by eighty percent. The filter is completely safe for everyone and it is the best solution on the market. We expect the full results in two weeks and we always publish our raw data online. Independent researchers at the university will review the study next month. Thank you for listening.

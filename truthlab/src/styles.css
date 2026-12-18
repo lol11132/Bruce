@@ -1722,8 +1722,19 @@ textarea {
   border-radius: 8px;
   padding: 5px;
   background: rgba(8, 18, 42, 0.6);
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
+.tl-thumb:hover { border-color: rgba(53, 224, 255, 0.55); }
+button.tl-chip {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.tl-chip:hover { border-color: rgba(53, 224, 255, 0.5); }
 .tl-thumb img {
   display: block;
   width: 100%;
