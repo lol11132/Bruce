@@ -577,6 +577,20 @@ textarea {
   object-fit: fill;
 }
 
+.stage .demo-image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stage.is-demo .stage-badge {
+  border-color: rgba(255, 200, 87, 0.5);
+  color: var(--amber);
+}
+
 .stage .stage-canvas {
   position: absolute;
   inset: 0;
