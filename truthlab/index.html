@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#040917" />
+    <meta
+      name="description"
+      content="0X_DENS TruthLab — an on-device computer vision lab: facial landmark scanner, dice recognition and video analyzer. Observational analysis only, never a lie detector."
+    />
+    <title>0X_DENS TruthLab — On-device vision lab</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#/face" aria-label="0X_DENS TruthLab home">
+          <span class="brand-mark" aria-hidden="true">0X</span>
+          <span class="brand-text">0X_DENS<small>TruthLab</small></span>
+        </a>
+
+        <nav class="tabs" aria-label="TruthLab modules">
+          <a class="tab" href="#/face" data-route="face"><span class="tab-num">01</span>Face Scanner</a>
+          <a class="tab" href="#/dice" data-route="dice"><span class="tab-num">02</span>Dice Scanner</a>
+          <a class="tab" href="#/video" data-route="video"><span class="tab-num">03</span>Video Analyzer</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <span id="systemStatus" class="chip chip-idle" aria-live="polite">STANDBY</span>
+          <button id="btnExport" class="btn btn-ghost btn-sm" type="button" title="Download the full project source as a ZIP archive">
+            Export project
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="view" id="view">
+      <!-- ============================================================ MODULE 1 -->
+      <section class="module" id="module-face" data-module="face" hidden>
+        <div class="module-head">
+          <div class="head-row">
+            <span class="eyebrow">Module 01 // facial landmark lab</span>
+            <span class="chip chip-cyan">477 landmarks · on-device</span>
+          </div>
+          <h1>Face Scanner</h1>
+          <p>
+            Reads facial geometry from your webcam in real time — landmark mesh, head pose, eye blinks, mouth
+            aperture and micro-movement — and describes the visible expression. It reports observations, never
+            conclusions about honesty.
+          </p>
+        </div>
+
+        <div class="layout">
+          <div class="col">
+            <div class="panel panel-flush stage-wrap">
+              <div class="stage is-mirrored" id="faceStage">
+                <video id="faceVideo" playsinline muted autoplay aria-label="Face scanner camera preview"></video>
+                <canvas id="faceCanvas" class="stage-canvas" aria-hidden="true"></canvas>
+                <div class="stage-placeholder" id="facePlaceholder">
+                  <svg class="stage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.2" />
+                    <path d="M7.6 9.2h.01M16.4 9.2h.01" stroke-width="2.6" stroke-linecap="round" />
+                    <path d="M7.8 14.2c1.2 1.6 2.6 2.4 4.2 2.4s3-.8 4.2-2.4" stroke-linecap="round" />
+                    <path d="M4 5.5 5.5 4M20 5.5 18.5 4M4 18.5 5.5 20M20 18.5 18.5 20" stroke-linecap="round" />
+                  </svg>
+                  <strong>Camera offline</strong>
+                  <p>Grant camera access to trace 477 facial landmarks, or load the bundled portrait to see the analyser work.</p>
+                </div>
+                <div class="stage-badge" id="faceBadge">OFFLINE</div>
+                <div class="stage-loading" id="faceLoading" hidden>
+                  <div class="spinner" aria-hidden="true"></div>
+                  <strong id="faceLoadingTitle">Preparing scanner</strong>
+                  <p id="faceLoadingText">Camera and model assets are being initialised…</p>
+                  <div class="meter" style="width: min(260px, 70%)"><i id="faceProgress"></i></div>
+                </div>
+              </div>
+
+              <div class="stage-controls">
+                <button id="faceStart" class="btn btn-primary" type="button">Start camera</button>
+                <button id="faceStop" class="btn btn-ghost" type="button" disabled>Stop</button>
+                <button id="faceDemo" class="btn btn-ghost" type="button">Demo portrait</button>
+                <span class="spacer"></span>
+                <button id="faceRecalibrate" class="btn btn-ghost btn-sm" type="button" hidden>Recalibrate neutral</button>
+              </div>
+
+              <div class="alert alert-error" id="faceError" role="alert" hidden></div>
+
+              <ul class="hints">
+                <li>Camera frames never leave this tab — all inference runs locally</li>
+                <li>Works best with even, front-facing light</li>
+                <li>Hold a relaxed face for the first second to calibrate</li>
+              </ul>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Observations</h2>
+                <span class="chip chip-idle" id="faceState">Idle</span>
+              </div>
+              <ul class="observations" id="faceObservations">
+                <li class="muted">Start the camera to begin logging observations.</li>
+              </ul>
+              <div class="panel-actions">
+                <button id="faceReport" class="btn btn-ghost btn-sm" type="button" disabled>Download session report (JSON)</button>
+                <button id="faceClearObservations" class="btn btn-ghost btn-sm" type="button">Clear log</button>
+              </div>
+            </div>
+
+            <div class="disclaimer">
+              <h3>What this module is — and is not</h3>
+              <p>
+                TruthLab measures <strong>visible facial geometry and movement</strong> and describes expression patterns such as
+                raised brows, widened eyes, press-closed lips or smile-lift. Those signals vary by person, culture and context.
+              </p>
+              <p>
+                It is <strong>not a lie detector</strong>. No facial expression, micro-movement or eye movement can prove that
+                someone is lying, and this app never labels a person as truthful or deceptive.
+              </p>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Expression analysis</h2>
+                <span class="chip chip-cyan" id="faceCalibChip">calibrating</span>
+              </div>
+              <div class="expr-dominant">
+                <span class="eyebrow">Dominant pattern</span>
+                <strong id="faceExprLabel">—</strong>
+                <span class="expr-sub" id="faceExprSecondary">Awaiting a face with neutral calibration.</span>
+              </div>
+              <div class="meter-row">
+                <span>Pattern confidence (heuristic)</span>
+                <span id="faceExprConfText">—</span>
+              </div>
+              <div class="meter"><i id="faceExprConf"></i></div>
+              <div class="bars" id="faceScores"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Movement tracking</h2>
+                <span class="chip chip-idle" id="faceTrackChip">waiting</span>
+              </div>
+              <div class="metrics">
+                <div class="metric"><span>Yaw</span><b id="fmYaw">—</b></div>
+                <div class="metric"><span>Pitch</span><b id="fmPitch">—</b></div>
+                <div class="metric"><span>Roll</span><b id="fmRoll">—</b></div>
+                <div class="metric"><span>Rotation travel</span><b id="fmRotTravel">—</b></div>
+                <div class="metric"><span>Head travel</span><b id="fmPath">—</b></div>
+                <div class="metric"><span>Speed (peak)</span><b id="fmSpeed">—</b></div>
+                <div class="metric"><span>Blinks / 10s</span><b id="fmBlinks">—</b></div>
+                <div class="metric"><span>Micro jitter</span><b id="fmJitter">—</b></div>
+                <div class="metric"><span>Motion index</span><b id="fmMotion">—</b></div>
+                <div class="metric"><span>Frame rate</span><b id="fmFps">—</b></div>
+              </div>
+              <canvas id="faceSpark" class="spark" height="74" aria-label="Motion energy over time"></canvas>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Neutral baseline</h2>
+                <span class="chip chip-idle" id="faceSampleChip">0 frames</span>
+              </div>
+              <p class="small muted">
+                Expression scores are measured relative to your resting face. The first ~30 frames with a neutral
+                expression are averaged into a baseline; recalibrate any time.
+              </p>
+              <div class="meter meter--green" style="margin-top: 12px"><i id="faceCalib"></i></div>
+              <p class="small" id="faceCalibText">Baseline not captured yet.</p>
+              <div class="metrics" style="margin-top: 12px">
+                <div class="metric"><span>Frames analysed</span><b id="fmSamples">0</b></div>
+                <div class="metric"><span>Valid faces</span><b id="fmValid">0</b></div>
+                <div class="metric"><span>Face size</span><b id="fmFaceSize">—</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ MODULE 2 -->
+      <section class="module" id="module-dice" data-module="dice" hidden>
+        <div class="module-head">
+          <div class="head-row">
+            <span class="eyebrow">Module 02 // dice vision lab</span>
+            <span class="chip chip-cyan">pip-layout classifier · on-device</span>
+          </div>
+          <h1>Dice Scanner</h1>
+          <p>
+            Point your webcam at a physical six-sided die. TruthLab segments the die, follows its motion, classifies
+            the visible face from its pip layout, logs settled rolls and shows experimental probabilities.
+          </p>
+        </div>
+
+        <div class="layout">
+          <div class="col">
+            <div class="panel panel-flush stage-wrap">
+              <div class="stage" id="diceStage">
+                <video id="diceVideo" playsinline muted autoplay aria-label="Dice scanner camera preview"></video>
+                <canvas id="diceCanvas" class="stage-canvas" aria-hidden="true"></canvas>
+                <div class="stage-placeholder" id="dicePlaceholder">
+                  <svg class="stage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" />
+                    <circle cx="8.4" cy="8.4" r="1.25" fill="currentColor" stroke="none" />
+                    <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+                    <circle cx="15.6" cy="15.6" r="1.25" fill="currentColor" stroke="none" />
+                  </svg>
+                  <strong>Camera offline</strong>
+                  <p>Start the camera and place a light-coloured die with dark pips in view. A dark mat gives the strongest contrast.</p>
+                </div>
+                <div class="stage-badge" id="diceBadge">OFFLINE</div>
+                <div class="stage-loading" id="diceLoading" hidden>
+                  <div class="spinner" aria-hidden="true"></div>
+                  <strong id="diceLoadingTitle">Preparing scanner</strong>
+                  <p id="diceLoadingText">Requesting camera and warming up the vision pipeline…</p>
+                </div>
+              </div>
+
+              <div class="stage-controls">
+                <button id="diceStart" class="btn btn-primary" type="button">Start camera</button>
+                <button id="diceStop" class="btn btn-ghost" type="button" disabled>Stop</button>
+                <label class="field-inline" for="diceRoi">
+                  <span>Scan zone</span>
+                  <select id="diceRoi">
+                    <option value="full">Full frame</option>
+                    <option value="center" selected>Centre square</option>
+                    <option value="rect">Centre rectangle</option>
+                  </select>
+                </label>
+                <label class="switch"><input type="checkbox" id="diceMirror" /> <span>Mirror preview</span></label>
+              </div>
+
+              <div class="alert alert-error" id="diceError" role="alert" hidden></div>
+
+              <ul class="hints">
+                <li>Use a light die with dark pips — most real dice qualify</li>
+                <li>Keep the die flat and visible; hold the camera still while it settles</li>
+                <li>Flip the die to test every face, then check the fairness verdict</li>
+              </ul>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Roll log</h2>
+                <span class="chip chip-idle" id="diceTotalChip">0 rolls</span>
+              </div>
+              <div class="stage-controls">
+                <button id="diceAddReading" class="btn btn-cyan btn-sm" type="button" disabled>+ Log current reading</button>
+                <button id="diceUndo" class="btn btn-ghost btn-sm" type="button" disabled>Undo last</button>
+                <button id="diceResetHistory" class="btn btn-ghost btn-sm" type="button">Clear log</button>
+                <label class="switch"><input type="checkbox" id="diceAutoCollect" checked /> <span>Auto-log settled rolls</span></label>
+              </div>
+              <ol class="history" id="diceHistory" style="margin-top: 12px">
+                <li class="muted">No rolls logged yet.</li>
+              </ol>
+            </div>
+
+            <div class="disclaimer">
+              <h3>About the probabilities</h3>
+              <p>
+                A fair die gives each face 1/6 = 16.7%. The figures shown here are <strong>experimental estimates</strong> derived
+                from the rolls this scanner has actually observed in your session (per face and for the next roll) plus a
+                chi-square fairness check. They describe a physical camera setup — they cannot predict a random roll.
+              </p>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>CV reading</h2>
+                <span class="chip chip-idle" id="diceDieState">No die</span>
+              </div>
+              <div class="readout-row">
+                <div class="die-face is-empty" id="diceFace" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="readout-info">
+                  <span class="eyebrow">Recognised face</span>
+                  <strong class="big-value" id="diceValue">–</strong>
+                  <span class="small muted" id="diceQuality">Idle — waiting for camera.</span>
+                </div>
+              </div>
+              <div class="meter-row">
+                <span>Recognition confidence</span>
+                <span id="diceConfText">—</span>
+              </div>
+              <div class="meter"><i id="diceConf"></i></div>
+              <p class="small muted" id="diceReason" style="margin-top: 10px">
+                The classifier segments the die, locates its pips with connected-component analysis and checks the pips
+                against the six canonical dice layouts.
+              </p>
+              <div class="metrics" style="margin-top: 14px">
+                <div class="metric"><span>Motion state</span><b id="dmState" class="is-cyan">—</b></div>
+                <div class="metric"><span>Motion energy</span><b id="dmEnergy">—</b></div>
+                <div class="metric"><span>Die centre</span><b id="dmCenter">—</b></div>
+                <div class="metric"><span>Die size</span><b id="dmSize">—</b></div>
+                <div class="metric"><span>Frames analysed</span><b id="dmFrames">0</b></div>
+                <div class="metric"><span>OpenCV cross-check</span><b id="dmCvCheck">standby</b></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Experimental prediction</h2>
+                <span class="chip chip-idle" id="diceVerdictChip">insufficient data</span>
+              </div>
+              <div class="forecast">
+                <div>
+                  <span class="eyebrow">Next-roll forecast</span>
+                  <strong id="diceForecastValue">–</strong>
+                </div>
+                <div>
+                  <span class="eyebrow">Experimental probability</span>
+                  <strong id="diceForecastProb">–</strong>
+                </div>
+                <div>
+                  <span class="eyebrow">Fair-die baseline</span>
+                  <strong>16.7%</strong>
+                </div>
+              </div>
+              <p class="small muted" id="diceForecastNote" style="margin-bottom: 12px">
+                Log rolls to build the empirical distribution. Until then there is nothing to estimate from.
+              </p>
+              <div class="bars" id="diceBars" aria-label="Observed frequency per face"></div>
+              <p class="small muted" id="diceVerdict" style="margin-top: 12px">
+                Fewer than 12 logged rolls — no fairness verdict yet.
+              </p>
+              <div class="metrics" style="margin-top: 12px">
+                <div class="metric"><span>Logged rolls</span><b id="diceTotal">0</b></div>
+                <div class="metric"><span>χ² statistic</span><b id="diceChi">0.00</b></div>
+                <div class="metric"><span>p-value (df 5)</span><b id="diceP">1.000</b></div>
+              </div>
+              <div class="panel-actions">
+                <button id="diceReport" class="btn btn-ghost btn-sm" type="button">Download roll report (JSON)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ MODULE 3 -->
+      <section class="module" id="module-video" data-module="video" hidden>
+        <div class="module-head">
+          <div class="head-row">
+            <span class="eyebrow">Module 03 // video analysis lab</span>
+            <span class="chip chip-cyan">frames · faces · speech · claims</span>
+          </div>
+          <h1>Video Analyzer</h1>
+          <p>
+            Upload an MP4 to sample frames, track facial movement across the clip, transcribe speech where the browser
+            allows it, and surface statements worth fact-checking. YouTube links load as an embedded preview.
+          </p>
+        </div>
+
+        <div class="panel" style="margin-bottom: 18px">
+          <div class="source-grid">
+            <div class="source-block">
+              <span class="eyebrow">Option A — local video file</span>
+              <label class="file-drop" for="videoFile">
+                <span>Choose MP4 / WebM / MOV video…</span>
+                <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/ogg,video/*" />
+              </label>
+              <div class="stage-controls">
+                <button id="videoSample" class="btn btn-ghost btn-sm" type="button">Load bundled sample clip</button>
+                <span class="small muted" id="videoFileMeta"></span>
+              </div>
+            </div>
+            <div class="source-block">
+              <span class="eyebrow">Option B — YouTube URL (preview)</span>
+              <div class="url-row">
+                <label class="sr-only" for="videoYtUrl">YouTube URL</label>
+                <input id="videoYtUrl" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false" />
+                <button id="videoYtLoad" class="btn btn-cyan" type="button">Load preview</button>
+              </div>
+              <p class="small muted">
+                YouTube playback stays on youtube-nocookie.com. Frames cannot be read from the embed, so for a YouTube
+                video use the transcription box below to paste its transcript and extract claims.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="layout">
+          <div class="col">
+            <div class="panel panel-flush stage-wrap">
+              <div class="stage stage--video" id="videoStage">
+                <video id="videoElement" controls playsinline preload="metadata" hidden aria-label="Uploaded video preview"></video>
+                <iframe
+                  id="videoYtFrame"
+                  title="YouTube preview"
+                  hidden
+                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allowfullscreen
+                ></iframe>
+                <canvas id="videoCanvas" class="stage-canvas" aria-hidden="true"></canvas>
+                <div class="stage-placeholder" id="videoPlaceholder">
+                  <svg class="stage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <rect x="2.6" y="4.6" width="18.8" height="14.8" rx="3.4" />
+                    <path d="m10 9.2 4.6 2.8-4.6 2.8z" fill="currentColor" stroke="none" />
+                  </svg>
+                  <strong>No source loaded</strong>
+                  <p>Upload an MP4 to analyse frames and faces, or load a YouTube URL for preview and claims.</p>
+                </div>
+                <div class="stage-badge" id="videoBadge">NO SOURCE</div>
+                <div class="stage-loading" id="videoLoading" hidden>
+                  <div class="spinner" aria-hidden="true"></div>
+                  <strong id="videoLoadingTitle">Preparing video analysis</strong>
+                  <p id="videoLoadingText">Loading model…</p>
+                  <div class="meter" style="width: min(300px, 76%)"><i id="videoProgress"></i></div>
+                </div>
+              </div>
+
+              <div class="stage-controls">
+                <button id="videoAnalyze" class="btn btn-primary" type="button" disabled>Analyze frames &amp; facial movement</button>
+                <button id="videoCancel" class="btn btn-ghost" type="button" hidden>Cancel</button>
+                <span class="small muted" id="videoMeta"></span>
+              </div>
+
+              <div class="alert alert-error" id="videoError" role="alert" hidden></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Frame analysis</h2>
+                <span class="chip chip-idle" id="videoAnalysisState">Not analyzed</span>
+              </div>
+              <div class="metrics">
+                <div class="metric"><span>Frames analysed</span><b id="vaFrames">—</b></div>
+                <div class="metric"><span>Frames with face</span><b id="vaFaceRate">—</b></div>
+                <div class="metric"><span>Dominant expression</span><b id="vaDominant">—</b></div>
+                <div class="metric"><span>Head rotation travel</span><b id="vaRotation">—</b></div>
+                <div class="metric"><span>Head travel</span><b id="vaPath">—</b></div>
+                <div class="metric"><span>Peak head speed</span><b id="vaSpeed">—</b></div>
+                <div class="metric"><span>Yaw range</span><b id="vaYaw">—</b></div>
+                <div class="metric"><span>Pitch range</span><b id="vaPitch">—</b></div>
+                <div class="metric"><span>Roll range</span><b id="vaRoll">—</b></div>
+                <div class="metric"><span>Clip duration</span><b id="vaDuration">—</b></div>
+              </div>
+              <div class="timeline" id="videoTimeline" aria-label="Per-segment expression timeline"></div>
+              <p class="small muted" id="videoFrameNote" style="margin-top: 10px">
+                Frames are sampled evenly across the clip (up to 24) and processed locally with the same landmark
+                model as the Face Scanner.
+              </p>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Sampled frame strip</h2>
+                <span class="chip chip-idle" id="videoStripChip">0 frames</span>
+              </div>
+              <div class="timeline" id="videoStrip"></div>
+            </div>
+
+            <div class="disclaimer">
+              <h3>What the video analysis can and cannot tell you</h3>
+              <p>
+                Face analysis here reports <strong>observable facial behaviour</strong>: pose, movement, blink rate, mouth activity
+                and descriptive expression patterns across sampled frames. These are indicators of visible expression only.
+              </p>
+              <p>
+                Facial expressions <strong>never prove</strong> that someone is lying or telling the truth. Claim flagging is a
+                rule-based language heuristic, not fact-checking — verify each flagged statement with reliable sources.
+              </p>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Speech transcription</h2>
+                <span class="chip chip-idle" id="transcribeChip">standby</span>
+              </div>
+              <p class="small muted">
+                Browser speech recognition (Chrome/Edge) can transcribe speech while a video plays audibly. Pasting an
+                existing transcript or caption file is faster and more accurate — timed SRT / WebVTT and plain text are
+                accepted. Speech recognition requires an internet connection in most browsers.
+              </p>
+              <div class="stage-controls" style="margin-top: 12px">
+                <label class="field-inline" for="transcribeLang">
+                  <span>Language</span>
+                  <select id="transcribeLang">
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="es-ES">Spanish</option>
+                    <option value="fr-FR">French</option>
+                    <option value="de-DE">German</option>
+                    <option value="pt-BR">Portuguese (BR)</option>
+                    <option value="hi-IN">Hindi</option>
+                    <option value="ar-SA">Arabic</option>
+                  </select>
+                </label>
+                <button id="transcribeBtn" class="btn btn-cyan btn-sm" type="button" disabled>Transcribe speech</button>
+                <button id="transcribeStop" class="btn btn-ghost btn-sm" type="button" hidden>Stop listening</button>
+              </div>
+              <div class="alert alert-warning" id="transcribeUnsupported" style="margin-top: 12px" hidden></div>
+              <p class="small" id="transcriptStatus" style="margin-top: 10px">No transcript yet.</p>
+
+              <div class="panel-head sub">
+                <h3>Paste transcript or captions</h3>
+              </div>
+              <label class="sr-only" for="transcriptInput">Transcript text</label>
+              <textarea id="transcriptInput" rows="5" placeholder="Paste SRT / WebVTT captions, timed lines (00:12 statement…) or plain text here…"></textarea>
+              <div class="stage-controls" style="margin-top: 10px">
+                <button id="transcriptLoadBtn" class="btn btn-cyan btn-sm" type="button" disabled>Use this transcript</button>
+                <button id="claimsRun" class="btn btn-primary btn-sm" type="button" disabled>Extract claims</button>
+              </div>
+
+              <div class="panel-head sub">
+                <h3>Transcript</h3>
+                <span class="panel-actions" style="margin-top: 0">
+                  <button id="transcriptDownloadTxt" class="btn btn-ghost btn-sm" type="button" disabled>.txt</button>
+                  <button id="transcriptDownloadSrt" class="btn btn-ghost btn-sm" type="button" disabled>.srt</button>
+                </span>
+              </div>
+              <div class="transcript-box" id="transcriptText" tabindex="0">
+                <span class="muted">Nothing transcribed yet.</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Claims to fact-check</h2>
+                <span class="chip chip-idle" id="claimsChip">0 flagged</span>
+              </div>
+              <p class="small muted" id="claimsMeta" style="margin-bottom: 12px">
+                Flagged sentences appear here with suggested verification searches. They are candidates for checking,
+                not confirmed falsehoods or truths.
+              </p>
+              <div class="claims" id="claimsList">
+                <p class="muted">No claims extracted yet.</p>
+              </div>
+              <div class="panel-actions">
+                <button id="claimsExport" class="btn btn-ghost btn-sm" type="button" disabled>Download claims (JSON)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span><b>0X_DENS TruthLab</b> · observational computer vision · no lie-detection claims</span>
+      <span>Frames processed locally in your browser · v1.0.0</span>
+    </footer>
+
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+    <noscript>
+      <div class="alert alert-error" style="margin: 20px">
+        <strong>JavaScript required</strong>
+        TruthLab runs computer vision entirely in your browser and needs JavaScript enabled.
+      </div>
+    </noscript>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
