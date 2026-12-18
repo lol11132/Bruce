@@ -226,7 +226,9 @@ test('analyzeDiceFrame recognises a synthetic 3-pip die from pixels', () => {
   assert.ok(result.die, `die should be detected (quality=${result.quality}, reason=${result.reason})`);
   assert.equal(result.value, 3, `expected 3 pips, got ${result.value} (${result.reason})`);
   assert.ok(result.confidence > 0.25, `confidence too low: ${result.confidence}`);
-  assert.ok(result.die.nx >= 0.6 && result.die.ny >= 0.6, 'normalised box should cover the die');
+  assert.ok(result.die.nx > 0.35 && result.die.nx < 0.65, `die centre x should be near 0.5, got ${result.die.nx}`);
+  assert.ok(result.die.ny > 0.35 && result.die.ny < 0.65, `die centre y should be near 0.5, got ${result.die.ny}`);
+  assert.ok(result.die.ns > 0.35, `normalised die size should be substantial, got ${result.die.ns}`);
   assert.equal(typeof result.quality, 'string');
 });
 
