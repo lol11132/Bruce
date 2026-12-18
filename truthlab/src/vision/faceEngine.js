@@ -5,6 +5,13 @@ import { assetUrl } from '../lib/ui.js';
 
 let landmarkerPromise = null;
 let loaded = false;
+let lastTs = 0;
+
+/** Strictly increasing timestamp for detectForVideo, shared across all modules. */
+export function nextDetectTimestamp() {
+  lastTs = Math.max(performance.now(), lastTs + 1);
+  return lastTs;
+}
 
 export function isFaceModelReady() {
   return loaded;
