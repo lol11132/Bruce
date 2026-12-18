@@ -5,7 +5,8 @@ WORKDIR /app
 COPY truthlab/package.json truthlab/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY truthlab/ ./
-RUN npm run build
+# The sandbox node_modules (host libc) must never survive into the Alpine build stage.
+RUN rm -rf /app/node_modules && npm ci --no-audit --no-fund && npm run build
 
 FROM node:24-alpine AS runtime
 RUN echo "os-refresh 2026-12-18" && apk upgrade --no-cache
