@@ -13,6 +13,9 @@ RUN echo "os-refresh 2026-12-18" && apk upgrade --no-cache
 ENV NODE_ENV=production PORT=3000 EXPORT_SOURCE=/app/source
 WORKDIR /app
 COPY --from=build --chown=node:node /app/dist ./dist
+# Runtime entrypoint must sit at /app/server.js (DIST resolves to /app/dist, scripts/zip.mjs is imported).
+COPY --from=build --chown=node:node /app/server.js /app/package.json ./
+COPY --from=build --chown=node:node /app/scripts ./scripts
 COPY --from=build --chown=node:node /app/server.js /app/package.json /app/package-lock.json /app/README.md /app/index.html /app/vite.config.js ./source/
 COPY --from=build --chown=node:node /app/src ./source/src
 COPY --from=build --chown=node:node /app/scripts ./source/scripts
